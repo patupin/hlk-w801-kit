@@ -1,0 +1,7 @@
+# Build output
+build/
+*.log
+
+# Editors
+.vscode/
+.idea/
