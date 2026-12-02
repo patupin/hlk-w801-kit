@@ -182,9 +182,22 @@ python "%WM_IOT_SDK_PATH%\tools\wm\wm.py" monitor -p COM9
 Пример лога `examples/blink`:
 
 ```
-[I] (3) main: ver: 2.4-rc build at Dec  2 2026 15:33:20
-[I] (6) blink: blink: PA? -> all 7 LEDs
-[I] (6) blink: [OOO.OOO] frame=0
+[I] (3) main: ver: 2.4-rc build at Dec  2 2026 16:00:36
+[I] (4) main: heap size 272504(266.12KB)
+[I] (5) main: flash size 0x200000(2MB)
+[I] (6) blink: blink: PB5 PB25 PB26 PB18 PB17 PB16 PB11, 500 ms
+[I] (6) blink: frame=0 all ON
+[I] (506) blink: frame=1 all OFF
+[I] (1006) blink: frame=2 all ON
+```
+
+Пример лога `examples/ball`:
+
+```
+[I] (6) ball: tennis ball: PB5 PB25 PB26 PB18 PB17 PB16 PB11
+[I] (6) ball: [O......] ball=0(PB5) dir=1
+[I] (367) ball: [.O.....] ball=1(PB25) dir=1
+[I] (487) ball: [..O....] ball=2(PB26) dir=1
 ```
 
 ---
