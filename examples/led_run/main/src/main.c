@@ -1,18 +1,15 @@
 /**
  * @file main.c
  *
- * @brief «Теннисный мячик» на 7 светодиодах платы HLK-W801-KIT-V1.1.
+ * @brief Один светодиод «бегает» по плато и отскакивает от краёв.
  *
  * Горит ровно один светодиод; он бежит от первого к последнему и обратно,
  * на краях задерживается (удар мяча).
  *
- * Пины: PB5, PB25, PB26, PB18, PB17, PB16, PB11.
- * Светодиоды подключены к +3.3 В, поэтому активный уровень — низкий:
- *   0 на пине = светодиод горит, 1 = погашен.
+ * Светодиоды подключены к +3.3 В, поэтому активный уровень низкий:
+ *   ссылка на землю (0) = светится, высокий уровень (1) = погашен.
  *
- * Проект собирается под конфигурацию w801s:
- *   python wm.py set-soc w801s
- *   python wm.py build
+ * Соберите под w801s:  wm.py set-soc w801s
  */
 
 #include "wmsdk_config.h"
@@ -22,11 +19,11 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#define LOG_TAG "ball"
+#define LOG_TAG "led_run"
 #include "wm_log.h"
 
 #define LED_NUM 7
-#define STEP_MS 120 /* «полёт» между соседними светодиодами */
+#define STEP_MS 120 /* время «полёта» между соседними светодиодами */
 
 /* активный низкий уровень */
 #define LED_ON(pin)  wm_drv_gpio_data_reset(pin)
@@ -59,7 +56,7 @@ static void leds_init(void)
 }
 
 /* зажечь ровно один светодиод — «мячик» */
-static void ball_show(int pos)
+static void show(int pos)
 {
     for (int i = 0; i < LED_NUM; i++) {
         if (i == pos) {
@@ -72,7 +69,7 @@ static void ball_show(int pos)
     }
 }
 
-static void ball_task(void *parameters)
+static void run_task(void *parameters)
 {
     int pos = 0;
     int dir = 1;
@@ -80,9 +77,9 @@ static void ball_task(void *parameters)
     line[LED_NUM] = '\0';
 
     while (1) {
-        ball_show(pos);
+        show(pos);
 
-        wm_log_info("[%s] ball=%d(%s) dir=%d", line, pos, led_names[pos], dir);
+        wm_log_info("[%s] led=%d(%s) dir=%d", line, pos, led_names[pos], dir);
 
         if (pos >= LED_NUM - 1) {
             dir = -1; /* отскок от правого края */
@@ -90,7 +87,7 @@ static void ball_task(void *parameters)
             dir = 1; /* отскок от левого края */
         }
 
-        /* на краю мяч «зависает» чуть дольше */
+        /* на краю светодиод задерживается чуть дольше */
         if (pos == 0 || pos == LED_NUM - 1) {
             vTaskDelay(pdMS_TO_TICKS(STEP_MS * 3));
         } else {
@@ -107,9 +104,9 @@ int main(void)
 {
     leds_init();
 
-    wm_log_info("tennis ball: PB5 PB25 PB26 PB18 PB17 PB16 PB11");
+    wm_log_info("led run: PB5 PB25 PB26 PB18 PB17 PB16 PB11");
 
-    xTaskCreate(ball_task, "ball", 512, NULL, 5, NULL);
+    xTaskCreate(run_task, "led_run", 512, NULL, 5, NULL);
 
     return 0;
 }

@@ -1,134 +1,141 @@
-# HLK-W801-KIT-V1.1 — сборка и прошивка под Windows
+# 🔌 HLK-W801-KIT-V1.1 — собираем и прошиваем прошивку (Windows)
 
-Пошаговая инструкция на русском: как подготовить Windows, собрать прошивку
-для платы **HLK-W801-KIT-V1.1** (чип WinnerMicro **W801**, Wi-Fi + BLE, 2 МБ flash)
-на официальном [WM IoT SDK](https://github.com/winnermicro/wm_iot_sdk) и залить её
-через USB (CH340).
+👋 Привет! Это простая инструкция «для чайников»: как из обычного Windows-ноутбука
+собрать свою прошивку для платы **HLK-W801-KIT-V1.1** (чип WinnerMicro **W801**,
+Wi-Fi + Bluetooth, 2 МБ flash) и залить её по USB.
 
-В репозитории два готовых примера:
-
-| Пример | Что делает |
-|--------|------------|
-| [`examples/blink`](examples/blink) | мигает всеми 7 светодиодами платы |
-| [`examples/ball`](examples/ball)  | «теннисный мячик»: один светодиод бегает по линии и отскакивает от краёв |
+Никакой теории, только шаги: поставили драйвер → скачали две вещи → собрали → прошили → смотрим, как мигает. 🙂
 
 ---
 
-## 1. Что понадобится
+## 📦 Что лежит в этом репозитории
 
-* Плата HLK-W801-KIT-V1.1 и кабель USB Type-C (с данными, не «только зарядка»).
-* Windows 10/11 x64.
-* Права администратора (для установки драйвера и компиляторного окружения).
-* ~2 ГБ свободного места (SDK + toolchain + сборочные каталоги).
+| Пример | Что делает | Где смотреть |
+|--------|------------|--------------|
+| 🟢 [`led_blink`](examples/led_blink) | **один** светодиод моргает раз в полсекунды | [`main.c`](examples/led_blink/main/src/main.c) |
+| 🏓 [`led_run`](examples/led_run) | **один** светодиод бегает по линии туда-обратно, как мячик | [`main.c`](examples/led_run/main/src/main.c) |
+
+Оба примера — готовые проекты: папку достаточно скопировать в SDK и собрать.
 
 ---
 
-## 2. Драйвер CH340 (COM-порт)
+## 🧰 Что понадобится
 
-На плате стоит USB-UART мост **CH340N**. Без драйвера плата видна как
-«USB Serial» с кодом ошибки 28 и COM-порт не появляется.
+- Плата HLK-W801-KIT-V1.1 и кабель **USB Type-C** (именно с данными, не «только зарядка»).
+- Windows 10 или 11.
+- Права администратора (поставить драйвер и окружение).
+- ~2 ГБ свободного места.
+- 30–40 минут и немного терпения 🙂
+
+---
+
+## 1️⃣ Ставим драйвер — чтобы появился COM-порт
+
+На плате стоит USB-UART мост **CH340N**. Без драйвера Windows показывает
+«USB Serial» с ошибкой **код 28**, и COM-порт не появляется.
 
 1. Скачайте драйвер WCH: <https://www.wch.cn/downloads/CH341SER_ZIP.html>
-   (файл `CH341SER.ZIP`) или возьмите его из установщика окружения (шаг 3).
-2. Распакуйте, кликните правой кнопкой по `CH341SER.INF` → **Установить**
+2. Распакуйте архив, нажмите правой кнопкой на `CH341SER.INF` → **Установить**
    (или запустите `SETUP.EXE` от имени администратора).
-3. Воткните плату в USB. В **Диспетчере устройств** → *Порты (COM и LPT)*
-   должен появиться `USB-SERIAL CH340 (COMx)`.
+3. Подключите плату. Откройте **Диспетчер устройств** → раздел **Порты (COM и LPT)**.
 
-Запомните номер порта — дальше вместо `COM9` подставляйте свой.
+Должно появиться:
 
-Проверить порты из PowerShell:
-
-```powershell
-[System.IO.Ports.SerialPort]::GetPortNames()
+```
+USB-SERIAL CH340 (COM9)
 ```
 
-> Если устройство так и осталось с кодом 28 — вероятно, политика компании
-> запрещает установку драйверов; обратитесь к администратору.
+🎉 Запомните номер в скобках — это ваш порт. Дальше в командах вместо `COM9`
+подставляйте свой.
+
+> 💡 Проверить порты можно и в PowerShell: `[System.IO.Ports.SerialPort]::GetPortNames()`
 
 ---
 
-## 3. Компиляторное окружение
+## 2️⃣ Скачиваем две вещи
 
-Нужны две вещи: **WM IoT SDK** (исходники) и **CLI compile suite** (toolchain,
-cmake, ninja, python — всё в одном установщике).
+Обе лежат на одной странице: <https://doc.winnermicro.net/download/version/index.html>
 
-### 3.1. Скачать SDK
+### A. Исходники SDK
 
-Страница загрузок: <https://doc.winnermicro.net/download/version/index.html>
+Файл **`wm_iot_sdk_v2.4-rc.zip`** → распакуйте в `C:\wm\wm_iot_sdk`.
 
-Возьмите `wm_iot_sdk_v2.4-rc.zip` (или новее) и распакуйте, например в `C:\wm\wm_iot_sdk`.
-Путь **без пробелов и русских букв** — это важно для cmake/ninja.
+> ⚠️ В пути **не должно быть пробелов и русских букв** — иначе сборка будет ругаться.
 
-Внутри должен быть файл `tools\wm\wm.py` — он и есть сборщик.
+Проверка: внутри должна быть папка `tools\wm` и файл `tools\wm\wm.py`.
 
-### 3.2. Установить CLI compile suite
+### B. Сборочное окружение (компилятор + инструменты)
 
-1. Оттуда же скачайте `winnermicro_cli_compile_suite_setup_v1.4.0.exe`.
-2. Запустите **от имени администратора**, выберите путь установки,
-   например `D:\winnermicro\wmclics` (без пробелов!).
-3. Дождитесь окончания. В каталоге появятся подпапки:
-   `cmake`, `ninja`, `python`, `toolchain\csky-elfabiv2-tools`, `ccache`.
+Файл **`winnermicro_cli_compile_suite_setup_v1.4.0.exe`** → запустите
+**от имени администратора**, установите в `D:\winnermicro\wmclics` (тоже без пробелов).
 
-> Установщик также ставит драйвер CH34x — если вы ещё не ставили драйвер,
-> это можно сделать здесь.
-
-Проверка версий:
-
-```powershell
-& D:\winnermicro\wmclics\toolchain\csky-elfabiv2-tools\bin\csky-elfabiv2-gcc.exe --version
-& D:\winnermicro\wmclics\cmake\bin\cmake.exe --version
-& D:\winnermicro\wmclics\ninja\ninja.exe --version
-& D:\winnermicro\wmclics\python\python.exe --version
-```
-
-Должно быть примерно: gcc 6.3.0 (T-HEAD C-SKY), cmake 3.25.x, ninja 1.11.x, python 3.8.x.
+Внутри уже есть всё нужное: компилятор для W801, `cmake`, `ninja`, `python`,
+утилита прошивки. Отдельно ничего доустанавливать не надо. 👍
 
 ---
 
-## 4. Переменные окружения
+## 3️⃣ Кладём пример в SDK
 
-Штатный `export.ps1` из комплекта ищет SDK вверх по каталогам и удобен только
-внутри дерева SDK. Для проектов **вне** SDK (как в этом репозитории) проще
-задать переменные самому — это делает [`scripts/env.ps1`](scripts/env.ps1):
+Скопируйте папку примера из этого репозитория в папку `examples` внутри SDK.
 
-```powershell
-. .\scripts\env.ps1 -WmCli "D:\winnermicro\wmclics" -SdkPath "C:\wm\wm_iot_sdk"
+Например, для `led_blink`:
+
+```
+C:\wm\wm_iot_sdk\examples\led_blink\main\src\main.c
 ```
 
-Скрипт выставляет:
-
-| Переменная | Значение |
-|------------|----------|
-| `PATH` | `...\cmake\bin;...\ninja;...\python;...\toolchain\csky-elfabiv2-tools\bin;...\ccache` |
-| `PYTHONPATH` | `...\python\lib\site-packages` |
-| `WM_IOT_SDK_PATH` | путь к распакованному SDK |
-| `CCACHE_DIR` | `...\ccache\cache` |
-
-Важно: `ccache` **обязан** быть в `PATH` — SDK по умолчанию запускает сборку
-через него. Иначе получите `CreateProcess failed: The system cannot find the file specified`.
+> 💡 Зачем копировать? Тогда сборщик сам найдёт SDK, и вам не придётся
+> ничего настраивать вручную.
 
 ---
 
-## 5. Сборка примера
+## 4️⃣ Открываем PowerShell и «включаем» инструменты
+
+Пуск → наберите **PowerShell** → откройте **Windows PowerShell**.
+
+Выполните две команды:
 
 ```powershell
-. .\scripts\env.ps1 -SdkPath "C:\wm\wm_iot_sdk"
-
-cd examples\blink
-python "%WM_IOT_SDK_PATH%\tools\wm\wm.py" set-soc w801s   # один раз для проекта
-python "%WM_IOT_SDK_PATH%\tools\wm\wm.py" build
+cd C:\wm\wm_iot_sdk
+. D:\winnermicro\wmclics\export.ps1
 ```
 
-Или одной командой: `.\scripts\build.ps1 -Project examples\blink`.
+Что произошло: к этому окну подключились компилятор и утилиты.
+Вы увидите что-то вроде:
 
-Что происходит:
+```
+WM_IOT_SDK_PATH: C:\wm\wm_iot_sdk
+Adding tools to PATH:
+    D:\winnermicro\wmclics\cmake\bin
+    ...
+The WM IoT SDK compilation environment is ready.
+```
 
-* `set-soc w801s` — выбор чипа. Для W801 (и W801S) в SDK используется конфигурация
-  `w801s`: только она знает пины PB16…PB26. Цель `w800` тоже запускается на этой
-  плате, но у неё в таблице нет части выводов.
-* `build` — cmake + ninja, на выходе `build\<имя_проекта>.img`
-  (имя проекта = имя каталога, например `blink.img`).
+> ⚠️ Это нужно делать **каждый раз**, когда открываете новое окно PowerShell.
+
+> 💡 Если PowerShell пишет «выполнение сценариев отключено в этой системе» —
+> выполните один раз команду ниже и повторите шаг:
+> ```powershell
+> Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+> ```
+
+---
+
+## 5️⃣ Собираем прошивку
+
+```powershell
+cd examples\led_blink
+wm.py set-soc w801s
+wm.py build
+```
+
+Разберём по строчкам:
+
+| Команда | Что делает |
+|---------|------------|
+| `cd examples\led_blink` | заходим в папку проекта |
+| `wm.py set-soc w801s` | говорим, что у нас чип W801 (делается один раз для проекта) |
+| `wm.py build` | компилируем (первый раз ~1–2 минуты) |
 
 Успешная сборка заканчивается так:
 
@@ -138,19 +145,19 @@ Image created successfully
 All build complete
 ```
 
+Готовый файл прошивки лежит в `build\led_blink.img` 📦
+
 ---
 
-## 6. Прошивка
+## 6️⃣ Прошиваем плату
 
-Плата должна быть подключена, порт — свободен (закройте монитор/терминал).
+Плата подключена, монитор/терминал закрыт (порт должен быть свободен).
 
 ```powershell
-python "%WM_IOT_SDK_PATH%\tools\wm\wm.py" flash -p COM9
+wm.py flash -p COM9
 ```
 
-Или: `.\scripts\flash.ps1 -Project examples\blink -Port COM9`.
-
-`wm.py flash` сам собирает проект, если он изменился, затем:
+Замените `COM9` на свой номер порта. Что вы увидите:
 
 ```
 connecting serial...
@@ -162,151 +169,133 @@ trying baudrate 2000000...
 start download image...
 download partition_table.img...
 download bootloader.img...
-download blink.img...
+download led_blink.img...
 flash device complete
 ```
 
-* `Warning: No valid output stream` — безобидное предупреждение про прогресс-бар.
-* Полностью стереть flash перед прошивкой: `wm.py flash -e -p COM9`.
+🎉 Всё, прошивка записана, плата перезагрузилась и уже моргает светодиодом!
+
+> 💡 `Warning: No valid output stream` — это безобидное предупреждение про прогресс-бар.
+>
+> 💡 Хотите стереть flash полностью перед прошивкой? Добавьте `-e`:
+> `wm.py flash -e -p COM9`
 
 ---
 
-## 7. Просмотр лога
+## 7️⃣ Смотрим, что плата «говорит»
 
 ```powershell
-python "%WM_IOT_SDK_PATH%\tools\wm\wm.py" monitor -p COM9
+wm.py monitor -p COM9
 ```
 
-Выход — `Ctrl+C`. Или любой терминал (PuTTY, SecureCRT): **115200 8N1**, без flow control.
-
-Пример лога `examples/blink`:
+Выход — `Ctrl+C`. В окне побежит примерно это:
 
 ```
 [I] (3) main: ver: 2.4-rc build at Dec  2 2026 16:00:36
 [I] (4) main: heap size 272504(266.12KB)
 [I] (5) main: flash size 0x200000(2MB)
-[I] (6) blink: blink: PB5 PB25 PB26 PB18 PB17 PB16 PB11, 500 ms
-[I] (6) blink: frame=0 all ON
-[I] (506) blink: frame=1 all OFF
-[I] (1006) blink: frame=2 all ON
+[I] (6) blink: blink: one LED (PB5), 500 ms
+[I] (6) blink: LED ON
+[I] (506) blink: LED OFF
+[I] (1006) blink: LED ON
 ```
 
-Пример лога `examples/ball`:
-
-```
-[I] (6) ball: tennis ball: PB5 PB25 PB26 PB18 PB17 PB16 PB11
-[I] (6) ball: [O......] ball=0(PB5) dir=1
-[I] (367) ball: [.O.....] ball=1(PB25) dir=1
-[I] (487) ball: [..O....] ball=2(PB26) dir=1
-```
+Если видите такие строки — прошивка работает. ✅
 
 ---
 
-## 8. Светодиоды платы
+## 💡 Что внутри (и как поменять светодиод)
 
-На HLK-W801-KIT-V1.1 доступны 7 светодиодов (проверено на реальной плате):
+На плате 7 светодиодов:
 
-| № | Пин | `wm_gpio_num_t` (w801s) |
-|---|-----|--------------------------|
-| 0 | PB5  | `WM_GPIO_NUM_21` |
-| 1 | PB25 | `WM_GPIO_NUM_41` |
-| 2 | PB26 | `WM_GPIO_NUM_42` |
-| 3 | PB18 | `WM_GPIO_NUM_34` |
-| 4 | PB17 | `WM_GPIO_NUM_33` |
-| 5 | PB16 | `WM_GPIO_NUM_32` |
-| 6 | PB11 | `WM_GPIO_NUM_27` |
+| № | Пин | Как называется в коде |
+|---|-----|------------------------|
+| 1 | PB5  | `WM_GPIO_NUM_21` |
+| 2 | PB25 | `WM_GPIO_NUM_41` |
+| 3 | PB26 | `WM_GPIO_NUM_42` |
+| 4 | PB18 | `WM_GPIO_NUM_34` |
+| 5 | PB17 | `WM_GPIO_NUM_33` |
+| 6 | PB16 | `WM_GPIO_NUM_32` |
+| 7 | PB11 | `WM_GPIO_NUM_27` |
 
-**Активный уровень — низкий**: светодиоды подключены к +3.3 В, поэтому
-`0` на пине = светится, `1` = погашен. В примерах это инкапсулировано в
-макросах `LED_ON()` / `LED_OFF()`.
+Они подключены к +3.3 В, поэтому **низкий уровень (0) = светодиод горит**, а
+высокий (1) = погашен. В примерах это спрятано в макросах `LED_ON()` / `LED_OFF()`.
 
-Инициализация пина:
+Хотите, чтобы моргал другой светодиод? В `led_blink\main\src\main.c` поменяйте одну строку:
 
 ```c
-wm_drv_gpio_init("gpio");
-wm_drv_gpio_iomux_func_sel(WM_GPIO_NUM_21, WM_GPIO_IOMUX_FUN5); // режим GPIO
-wm_drv_gpio_set_pullmode(WM_GPIO_NUM_21, WM_GPIO_FLOAT);
-wm_drv_gpio_set_dir(WM_GPIO_NUM_21, WM_GPIO_DIR_OUTPUT);
-LED_OFF(WM_GPIO_NUM_21);
+#define LED_PIN WM_GPIO_NUM_21 /* PB5 */
 ```
+
+например, на `WM_GPIO_NUM_41` — и будет моргать PB25. И пересоберите: `wm.py build`.
 
 ---
 
-## 9. Свой проект
+## ✍️ Своя прошивка за 5 минут
 
-1. Скопируйте любой пример, например `examples\blink` → `examples\myapp`.
-2. Имя проекта = имя каталога (`myapp`) — оно попадает в `build\myapp.img`.
-3. Правьте `main\src\main.c`. Точка входа — обычный `int main(void)`,
-   внутри создаётся FreeRTOS-задача.
-4. Соберите и прошейте:
+1. Скопируйте `examples\led_blink` → `C:\wm\wm_iot_sdk\examples\my_app`
+   (имя папки = имя прошивки, получится `my_app.img`).
+2. Откройте `main\src\main.c` и правьте под себя.
+3. В PowerShell:
 
 ```powershell
-. .\scripts\env.ps1 -SdkPath "C:\wm\wm_iot_sdk"
-cd examples\myapp
-python "%WM_IOT_SDK_PATH%\tools\wm\wm.py" set-soc w801s
-python "%WM_IOT_SDK_PATH%\tools\wm\wm.py" build
-python "%WM_IOT_SDK_PATH%\tools\wm\wm.py" flash -p COM9
+cd C:\wm\wm_iot_sdk\examples\my_app
+wm.py set-soc w801s
+wm.py build
+wm.py flash -p COM9
 ```
 
-Минимальный проект — это два `CMakeLists.txt`:
+Минимум, что нужно знать внутри `main.c`:
 
-```
-myapp/
-├── CMakeLists.txt              # подключает project.cmake из SDK, задаёт PROJECT_NAME
-├── main/
-│   ├── CMakeLists.txt          # append_srcs_dir(ADD_SRCS "src") + register_component()
-│   └── src/main.c
-```
-
-Логирование в консоль:
-
-```c
-#define LOG_TAG "myapp"
-#include "wm_log.h"
-wm_log_info("hello, value=%d", 42);
-```
-
-Задержки — через FreeRTOS: `vTaskDelay(pdMS_TO_TICKS(500));`
+| Что | Как |
+|-----|-----|
+| Точка входа | `int main(void) { ... }` |
+| Своя задача | `xTaskCreate(имя_функции, "имя", 512, NULL, 5, NULL);` |
+| Пауза | `vTaskDelay(pdMS_TO_TICKS(500));` |
+| Лог в консоль | `wm_log_info("значение = %d", x);` |
+| Настройка пина | `wm_drv_gpio_iomux_func_sel(...)`, `wm_drv_gpio_set_dir(...)` |
 
 ---
 
-## 10. Частые проблемы
+## 🆘 Если что-то пошло не так
 
-| Симптом | Причина / решение |
-|---------|-------------------|
-| Плата без COM-порта, «код 28» | Не установлен драйвер CH340 — см. шаг 2 |
-| `CreateProcess failed: The system cannot find the file specified` при сборке | В `PATH` нет `ccache` — используйте `scripts\env.ps1` |
-| `please run me at project folder!` | `wm.py` запущен не из каталога проекта |
-| `SDK path Error, Please set WM_IOT_SDK_PATH variable` | Не задан `WM_IOT_SDK_PATH` или путь с пробелами |
-| `ninja: build stopped: subcommand failed` | Смотрите первую ошибку выше в логе (обычно PATH или синтаксис) |
-| Прошивка: `serial sync success` не появляется | Порт занят другим терминалом, или плата не отвечает — передёрните USB |
-| После прошивки нет лога | Неверный порт/скорость (нужно 115200), либо прошивка не стартовала |
-| Светодиоды горят «наоборот» | Инвертируйте уровни: у этой платы активный низкий |
-| Хочу начать «с нуля» | `wm.py distclean` в каталоге проекта, затем `build` |
+| Симптом | Что делать |
+|---------|------------|
+| Нет COM-порта, «код 28» | Не установлен драйвер CH340 — вернитесь к шагу 1 |
+| `wm.py : Имя "wm.py" не распознано` | Не выполнили `. D:\winnermicro\wmclics\export.ps1` (шаг 4) |
+| `SDK path Error, Please set WM_IOT_SDK_PATH variable` | Пример лежит вне папки SDK. Скопируйте его в `C:\wm\wm_iot_sdk\examples\` |
+| `please run me at project folder!` | Команду `wm.py` запустили не из папки проекта — сделайте `cd` в неё |
+| `CreateProcess failed: ... ccache` | Снова шаг 4: инструменты не подключены к этому окну PowerShell |
+| `ninja: build stopped: subcommand failed` | Смотрите **первую** ошибку выше в логе — обычно это опечатка в коде |
+| `serial sync success` не появляется | Порт занят (закройте монитор/PuTTY) или плата не отвечает — передёрните USB |
+| Прошилось, но в логе тишина | Неверный порт или скорость (нужно **115200**), проверьте `wm.py monitor -p COM9` |
+| Моргает «не тот» светодиод | Поменяйте `LED_PIN` в `main.c` (см. таблицу пинов) |
+| Хочется начать с чистого листа | `wm.py distclean` в папке проекта, затем `wm.py build` |
 
 ---
 
-## 11. Полезные команды `wm.py`
+## 📚 Полезные команды
 
 ```text
-wm.py set-soc w801s        выбрать чип (сбрасывает конфигурацию проекта)
-wm.py menuconfig           текстовое меню конфигурации
+wm.py set-soc w801s        выбрать чип (сбрасывает настройки проекта)
 wm.py build                собрать
 wm.py flash -p COM9        прошить (при необходимости сам пересоберёт)
-wm.py flash -e -p COM9     стереть flash и прошить
-wm.py monitor -p COM9      смотреть UART
+wm.py flash -e -p COM9     стереть flash и прошить заново
+wm.py monitor -p COM9      смотреть UART (115200 8N1)
 wm.py distclean            удалить сборочные файлы
-wm.py --list-socs          список поддерживаемых чипов
 ```
-
-Полная справка: `wm.py --help`.
 
 ---
 
-## 12. Ссылки
+## 🔗 Ссылки
 
-* WM IoT SDK: <https://github.com/winnermicro/wm_iot_sdk>
-* Документация: <https://doc.winnermicro.net/w800/zh_CN/latest/>
-* Загрузки SDK и окружения: <https://doc.winnermicro.net/download/version/index.html>
-* Драйвер CH341SER: <https://www.wch.cn/downloads/CH341SER_ZIP.html>
-* Плата HLK-W801-KIT: <https://www.hlktech.com/>
+- WM IoT SDK: <https://github.com/winnermicro/wm_iot_sdk>
+- Документация SDK: <https://doc.winnermicro.net/w800/zh_CN/latest/>
+- Загрузки SDK и окружения: <https://doc.winnermicro.net/download/version/index.html>
+- Драйвер CH341SER: <https://www.wch.cn/downloads/CH341SER_ZIP.html>
+- Плата HLK-W801-KIT: <https://www.hlktech.com/>
+
+---
+
+Если инструкция помогла — поставьте ⭐ репозиторию. Если что-то не получилось —
+откройте issue, разберёмся вместе 🙂
